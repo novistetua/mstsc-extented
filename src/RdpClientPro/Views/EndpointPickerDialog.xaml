@@ -1,0 +1,18 @@
+<Window x:Class="RdpClientPro.Views.EndpointPickerDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Выберите адрес" Height="320" Width="420" WindowStartupLocation="CenterOwner">
+    <Grid Margin="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <TextBlock Grid.Row="0" Text="У этого подключения несколько адресов. Выберите, к какому подключиться:" TextWrapping="Wrap" Margin="0,0,0,10"/>
+        <ListBox x:Name="EndpointsList" Grid.Row="1" DisplayMemberPath="."/>
+        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+            <Button Content="Подключиться" Style="{StaticResource PrimaryButtonStyle}" Click="Connect_Click" Margin="0,0,8,0"/>
+            <Button Content="Отмена" Click="Cancel_Click" Padding="12,6"/>
+        </StackPanel>
+    </Grid>
+</Window>

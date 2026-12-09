@@ -1,0 +1,231 @@
+using System;
+using System.Linq;
+using System.Windows;
+using System.Windows.Threading;
+using AxMSTSCLib;
+using RdpClientPro.Models;
+using RdpClientPro.Services;
+
+namespace RdpClientPro.Views
+{
+    /// <summary>
+    /// Окно одной RDP-сессии. Встраивает настоящий RDP ActiveX-контрол (тот же, что
+    /// использует сам mstsc.exe), поэтому картинка удалённого рабочего стола визуально
+    /// идентична штатному клиенту — отличается только оформление рамки окна/панели сверху.
+    /// </summary>
+    public partial class RdpSessionWindow : Window
+    {
+        private readonly ConnectionEntry _entry;
+        private AxMsRdpClient9NotSafeForScripting _rdp;
+        private ProxyTunnel _tunnel;
+        private bool _isFullScreen;
+
+        public RdpSessionWindow(ConnectionEntry entry)
+        {
+            InitializeComponent();
+            _entry = entry;
+            TitleText.Text = $"{entry.Name} — подключение...";
+            Title = entry.Name;
+
+            Loaded += async (_, __) => await ConnectFlowAsync();
+        }
+
+        private async System.Threading.Tasks.Task ConnectFlowAsync()
+        {
+            try
+            {
+                var endpoint = await ResolveEndpointAsync();
+                if (endpoint == null)
+                {
+                    SetStatus("Не удалось выбрать адрес подключения (ни один сервер не ответил).");
+                    return;
+                }
+
+                var resolved = RdpLauncher.PrepareConnection(_entry, endpoint);
+                _tunnel = resolved.Tunnel;
+
+                CreateAndConnect(resolved.Server, resolved.Port, endpoint.Host);
+            }
+            catch (Exception ex)
+            {
+                SetStatus("Ошибка подготовки подключения: " + ex.Message);
+            }
+        }
+
+        private async System.Threading.Tasks.Task<EndpointEntry> ResolveEndpointAsync()
+        {
+            if (_entry.Endpoints.Count == 0) return null;
+            if (_entry.Endpoints.Count == 1) return _entry.Endpoints[0];
+
+            if (_entry.SelectionMode == EndpointSelectionMode.Manual)
+            {
+                var picker = new EndpointPickerDialog(_entry.Endpoints) { Owner = this };
+                return picker.ShowDialog() == true ? picker.SelectedEndpoint : null;
+            }
+
+            var progress = new Progress<string>(SetStatus);
+            return await EndpointSelector.ResolveAsync(_entry, progress);
+        }
+
+        private void CreateAndConnect(string server, int port, string displayHost)
+        {
+            _rdp = new AxMsRdpClient9NotSafeForScripting();
+            ((System.ComponentModel.ISupportInitialize)_rdp).BeginInit();
+            RdpHost.Child = _rdp;
+            ((System.ComponentModel.ISupportInitialize)_rdp).EndInit();
+
+            _rdp.OnConnecting += (s, e) => SetStatus("Устанавливаю соединение...");
+            _rdp.OnConnected += (s, e) => SetStatus("Соединение установлено, аутентификация...");
+            _rdp.OnLoginComplete += (s, e) =>
+            {
+                SetStatus("Подключено к " + displayHost);
+                Dispatcher.Invoke(() => StatusOverlay.Visibility = Visibility.Collapsed);
+            };
+            _rdp.OnDisconnected += (s, e) =>
+            {
+                var reason = e.discReason;
+                SetStatus($"Отключено (код {reason}).");
+                Dispatcher.Invoke(() => StatusOverlay.Visibility = Visibility.Visible);
+            };
+            _rdp.OnFatalError += (s, e) => SetStatus("Критическая ошибка RDP: код " + e.errorCode);
+            _rdp.OnWarning += (s, e) => SetStatus("Предупреждение RDP: код " + e.warningCode);
+
+            _rdp.HandleCreated += (s, e) => Dispatcher.BeginInvoke(DispatcherPriority.Loaded, (Action)(() => Connect(server, port)));
+        }
+
+        private void Connect(string server, int port)
+        {
+            var entry = _entry;
+            var a = entry.Advanced ?? new AdvancedRdpSettings();
+
+            _rdp.Server = server;
+            if (!string.IsNullOrWhiteSpace(entry.Domain)) _rdp.Domain = entry.Domain;
+            if (!string.IsNullOrWhiteSpace(entry.Username)) _rdp.UserName = entry.Username;
+
+            _rdp.DesktopWidth = a.DesktopWidth;
+            _rdp.DesktopHeight = a.DesktopHeight;
+            _rdp.ColorDepth = a.ColorDepth;
+
+            // "Сырой" COM-объект контрола — через него берём AdvancedSettings/TransportSettings/
+            // ClearTextPassword по имени (reflection/IDispatch), не завязываясь на то, какая именно
+            // версия интерфейса (AdvancedSettings2..9) сгенерирована из mstscax.dll на машине сборки.
+            var ocx = _rdp.GetOcx();
+            object advanced = ComReflectionHelper.TryGet(ocx, "AdvancedSettings9")
+                               ?? ComReflectionHelper.TryGet(ocx, "AdvancedSettings8")
+                               ?? ComReflectionHelper.TryGet(ocx, "AdvancedSettings7")
+                               ?? ComReflectionHelper.TryGet(ocx, "AdvancedSettings2")
+                               ?? ComReflectionHelper.TryGet(ocx, "AdvancedSettings");
+
+            // Порт сервера (отличается от 3389, когда идём через локальный прокси-туннель).
+            ComReflectionHelper.TrySet(advanced, "RDPPort", port);
+            ComReflectionHelper.TrySet(advanced, "SmartSizing", a.SmartSizing);
+            ComReflectionHelper.TrySet(advanced, "Compress", a.EnableCompression);
+            ComReflectionHelper.TrySet(advanced, "BitmapPersistence", a.BitmapCaching);
+            ComReflectionHelper.TrySet(advanced, "DisplayConnectionBar", false); // своя панель сверху
+            ComReflectionHelper.TrySet(advanced, "EnableAutoReconnect", a.AutoReconnectionEnabled);
+            ComReflectionHelper.TrySet(advanced, "MaxReconnectAttempts", a.AutoReconnectMaxAttempts);
+            ComReflectionHelper.TrySet(advanced, "ConnectToServerConsole", a.ConnectToAdminSession);
+            ComReflectionHelper.TrySet(advanced, "PublicMode", a.PublicMode);
+            ComReflectionHelper.TrySet(advanced, "NetworkConnectionType", a.ConnectionType);
+            ComReflectionHelper.TrySet(advanced, "AuthenticationLevel", a.AuthenticationLevel);
+            ComReflectionHelper.TrySet(advanced, "EnableCredSspSupport", a.EnableCredSspSupport);
+            ComReflectionHelper.TrySet(advanced, "RedirectDrives", a.RedirectDrives);
+            ComReflectionHelper.TrySet(advanced, "RedirectPrinters", a.RedirectPrinters);
+            ComReflectionHelper.TrySet(advanced, "RedirectSmartCards", a.RedirectSmartCards);
+            ComReflectionHelper.TrySet(advanced, "RedirectPorts", a.RedirectPorts);
+            ComReflectionHelper.TrySet(advanced, "RedirectClipboard", a.RedirectClipboard);
+            ComReflectionHelper.TrySet(advanced, "RedirectDevices", a.RedirectPnpDevices);
+            ComReflectionHelper.TrySet(advanced, "RedirectPOSDevices", a.RedirectPOSDevices);
+            ComReflectionHelper.TrySet(advanced, "AudioRedirectionMode", (int)a.AudioPlaybackMode);
+            ComReflectionHelper.TrySet(advanced, "AudioCaptureRedirectionMode", (int)a.AudioCapture);
+            ComReflectionHelper.TrySet(advanced, "DisableWallpaper", !a.DesktopBackground);
+            ComReflectionHelper.TrySet(advanced, "AllowFontSmoothing", a.FontSmoothing);
+            ComReflectionHelper.TrySet(advanced, "AllowDesktopComposition", a.DesktopComposition);
+            ComReflectionHelper.TrySet(advanced, "DisableFullWindowDrag", !a.WindowContentsWhileDragging);
+            ComReflectionHelper.TrySet(advanced, "DisableMenuAnims", !a.Animations);
+            ComReflectionHelper.TrySet(advanced, "DisableThemes", !a.Themes);
+            ComReflectionHelper.TrySet(advanced, "BandwidthDetection", a.BandwidthAutoDetect);
+            ComReflectionHelper.TrySet(advanced, "keyboardHookMode", a.KeyboardHookMode);
+
+            if (!string.IsNullOrWhiteSpace(a.AlternateShell)) ComReflectionHelper.TrySet(advanced, "AlternateShell", a.AlternateShell);
+            if (!string.IsNullOrWhiteSpace(a.ShellWorkingDirectory)) ComReflectionHelper.TrySet(advanced, "ShellWorkingDirectory", a.ShellWorkingDirectory);
+            if (!string.IsNullOrWhiteSpace(a.DrivesToRedirect)) ComReflectionHelper.TrySet(advanced, "DrivesToRedirect", a.DrivesToRedirect);
+            if (!string.IsNullOrWhiteSpace(a.LoadBalanceInfo)) ComReflectionHelper.TrySet(advanced, "LoadBalanceInfo", a.LoadBalanceInfo);
+
+            if (a.UseGateway && !string.IsNullOrWhiteSpace(a.GatewayHostname))
+            {
+                var tsg = ComReflectionHelper.TryGet(ocx, "TransportSettings")
+                          ?? ComReflectionHelper.TryGet(ocx, "TransportSettings2");
+                ComReflectionHelper.TrySet(tsg, "GatewayIsSupported", true);
+                ComReflectionHelper.TrySet(advanced, "GatewayUsageMethod", (int)a.GatewayUsage);
+                ComReflectionHelper.TrySet(advanced, "GatewayHostname", a.GatewayHostname);
+                ComReflectionHelper.TrySet(advanced, "GatewayCredsSource", a.GatewayCredentialsSource);
+                ComReflectionHelper.TrySet(advanced, "GatewayUseSameCredentials", a.GatewayCredentialsShared);
+            }
+
+            if (a.UseMultiMonitor) ComReflectionHelper.TrySet(advanced, "ConnectToAdministerServer", false);
+
+            foreach (var rawLine in a.RawExtraLines)
+            {
+                var parts = rawLine.Split(new[] { ':' }, 3);
+                if (parts.Length == 3)
+                    ComReflectionHelper.TrySet(advanced, parts[0], parts[2]);
+            }
+
+            // Пароль — через ненаписываемое в скрипты свойство ClearTextPassword,
+            // получаем "сырой" COM-объект через GetOcx(), т.к. это свойство не входит
+            // в "безопасный для скрипта" интерфейс, которым типизирован AdvancedSettings2.
+            var plainPassword = SecretProtector.Unprotect(entry.ProtectedPassword);
+            if (!string.IsNullOrEmpty(plainPassword))
+            {
+                ComReflectionHelper.TrySet(ocx, "ClearTextPassword", plainPassword);
+            }
+
+            try
+            {
+                _rdp.Connect();
+            }
+            catch (Exception ex)
+            {
+                SetStatus("Не удалось начать подключение: " + ex.Message);
+            }
+        }
+
+        private void SetStatus(string text)
+        {
+            Dispatcher.Invoke(() =>
+            {
+                StatusBarText.Text = text;
+                StatusOverlay.Text = text;
+            });
+        }
+
+        private void FullScreenButton_Click(object sender, RoutedEventArgs e)
+        {
+            _isFullScreen = !_isFullScreen;
+            if (_isFullScreen)
+            {
+                WindowStyle = WindowStyle.None;
+                WindowState = WindowState.Maximized;
+                Topmost = true;
+            }
+            else
+            {
+                WindowStyle = WindowStyle.SingleBorderWindow;
+                WindowState = WindowState.Normal;
+                Topmost = false;
+            }
+        }
+
+        private void DisconnectButton_Click(object sender, RoutedEventArgs e)
+        {
+            Close();
+        }
+
+        private void Window_Closing(object sender, System.ComponentModel.CancelEventArgs e)
+        {
+            try { ComReflectionHelper.TryCall(_rdp, "Disconnect"); } catch { }
+            try { _tunnel?.Dispose(); } catch { }
+        }
+    }
+}
