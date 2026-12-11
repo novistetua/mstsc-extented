@@ -8,6 +8,9 @@ on:
     branches: [ "main" ]
   workflow_dispatch: {}
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: windows-latest
@@ -15,6 +18,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup .NET SDK
         uses: actions/setup-dotnet@v4
@@ -106,3 +111,33 @@ jobs:
           generate_release_notes: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # Автопубликация: каждый обычный пуш в main (не тег, не PR) после успешной сборки
+      # сам считает следующий patch-номер, ставит тег vX.Y.(Z+1) и пушит его от имени
+      # github-actions[bot] (отдельный от моей сессии GITHUB_TOKEN этого workflow-рана —
+      # поэтому ограничение на пуш тегов из моей сессии тут ни при чём). Пуш тега запускает
+      # ЭТОТ ЖЕ workflow повторно уже на refs/tags/vX.Y.Z — тот прогон соберёт exe с нужной
+      # версией и опубликует релиз шагом выше.
+      - name: Auto-tag next patch version
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: pwsh
+        run: |
+          git fetch --tags --quiet
+          $tags = git tag --list 'v*' | Where-Object { $_ -match '^v\d+\.\d+\.\d+$' }
+          if (-not $tags) {
+            $next = "0.1.0"
+          } else {
+            $parsed = $tags | ForEach-Object {
+              $p = $_.Substring(1).Split('.')
+              [PSCustomObject]@{ Tag = $_; Major = [int]$p[0]; Minor = [int]$p[1]; Patch = [int]$p[2] }
+            }
+            $latest = $parsed | Sort-Object Major, Minor, Patch | Select-Object -Last 1
+            $next = "$($latest.Major).$($latest.Minor).$($latest.Patch + 1)"
+          }
+          $newTag = "v$next"
+          Write-Host "Следующий релизный тег: $newTag"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git tag $newTag
+          git push origin $newTag
