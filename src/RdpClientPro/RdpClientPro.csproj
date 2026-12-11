@@ -19,6 +19,11 @@
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- System.Security.Cryptography.ProtectedData (DPAPI) lives in this classic assembly on net48 -->
+    <Reference Include="System.Security" />
+  </ItemGroup>
+
   <!--
     Управляющий ActiveX-элемент RDP (mstscax.dll) — часть самой Windows, его нельзя
     получить как NuGet-пакет. Интероп-сборки (Interop.MSTSCLib.dll, AxInterop.MSTSCLib.dll)
