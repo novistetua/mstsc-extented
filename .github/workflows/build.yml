@@ -30,18 +30,46 @@ jobs:
         run: |
           ./scripts/generate-interop.ps1 -OutputDir "src/RdpClientPro/interop"
 
+      - name: Determine version
+        id: version
+        shell: pwsh
+        run: |
+          $ref = "${{ github.ref }}"
+          if ($ref -like "refs/tags/v*") {
+            $ver = $ref -replace '^refs/tags/v', ''
+          } else {
+            $ver = "0.0.0-dev.${{ github.run_number }}"
+          }
+          # AssemblyVersion/FileVersion требуют чисто числовой формат X.Y.Z.W
+          if ($ver -match '^(\d+)\.(\d+)\.(\d+)') {
+            $numeric = "$($Matches[1]).$($Matches[2]).$($Matches[3]).0"
+          } else {
+            $numeric = "0.0.0.0"
+          }
+          Write-Host "Версия пакета: $ver / файловая версия: $numeric"
+          "VERSION=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "FILEVERSION=$numeric" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
       - name: Restore
         run: dotnet restore src/RdpClientPro/RdpClientPro.csproj
 
       - name: Build (Release)
         id: build_dotnet
         continue-on-error: true
-        run: dotnet build src/RdpClientPro/RdpClientPro.csproj -c Release --no-restore
+        run: >
+          dotnet build src/RdpClientPro/RdpClientPro.csproj -c Release --no-restore
+          -p:Version=${{ steps.version.outputs.VERSION }}
+          -p:AssemblyVersion=${{ steps.version.outputs.FILEVERSION }}
+          -p:FileVersion=${{ steps.version.outputs.FILEVERSION }}
 
       - name: Build with MSBuild (fallback)
         if: steps.build_dotnet.outcome == 'failure'
         shell: pwsh
-        run: msbuild src\RdpClientPro\RdpClientPro.csproj /p:Configuration=Release /restore
+        run: >
+          msbuild src\RdpClientPro\RdpClientPro.csproj /p:Configuration=Release /restore
+          /p:Version=${{ steps.version.outputs.VERSION }}
+          /p:AssemblyVersion=${{ steps.version.outputs.FILEVERSION }}
+          /p:FileVersion=${{ steps.version.outputs.FILEVERSION }}
 
       - name: Locate build output
         id: locate
@@ -58,19 +86,23 @@ jobs:
         run: |
           $dest = "artifacts"
           New-Item -ItemType Directory -Force -Path $dest | Out-Null
-          Compress-Archive -Path "${{ steps.locate.outputs.OUTDIR }}\*" -DestinationPath "$dest\RdpClientPro-win.zip" -Force
+          $zipName = "RdpClientPro-${{ steps.version.outputs.VERSION }}-win.zip"
+          Compress-Archive -Path "${{ steps.locate.outputs.OUTDIR }}\*" -DestinationPath "$dest\$zipName" -Force
+          "ZIPNAME=$zipName" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+        id: zip
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: RdpClientPro-win
-          path: artifacts/RdpClientPro-win.zip
+          name: RdpClientPro-${{ steps.version.outputs.VERSION }}-win
+          path: artifacts/${{ steps.zip.outputs.ZIPNAME }}
           if-no-files-found: error
 
       - name: Create GitHub Release (on tag push)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: artifacts/RdpClientPro-win.zip
+          files: artifacts/${{ steps.zip.outputs.ZIPNAME }}
+          generate_release_notes: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

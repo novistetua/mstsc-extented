@@ -13,6 +13,19 @@
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
     <Platforms>AnyCPU;x64</Platforms>
     <Win32Manifest>app.manifest</Win32Manifest>
+
+    <!--
+      Версия "по умолчанию" для локальной/dev-сборки (без тега). На релизных сборках
+      (git-тег vX.Y.Z) workflow подставляет сюда настоящий номер через
+      -p:Version=X.Y.Z -p:FileVersion=X.Y.Z.0 -p:AssemblyVersion=X.Y.Z.0 — см.
+      .github/workflows/build.yml и RELEASING.md.
+    -->
+    <Version Condition="'$(Version)' == ''">0.0.0-dev</Version>
+    <AssemblyVersion Condition="'$(AssemblyVersion)' == ''">0.0.0.0</AssemblyVersion>
+    <FileVersion Condition="'$(FileVersion)' == ''">0.0.0.0</FileVersion>
+    <InformationalVersion Condition="'$(InformationalVersion)' == ''">$(Version)+$(GITHUB_SHA)</InformationalVersion>
+    <Product>RDP Client Pro</Product>
+    <Company>novistetua</Company>
   </PropertyGroup>
 
   <ItemGroup>
