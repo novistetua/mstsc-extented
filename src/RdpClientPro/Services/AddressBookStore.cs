@@ -7,9 +7,12 @@ using RdpClientPro.Models;
 namespace RdpClientPro.Services
 {
     /// <summary>
-    /// Хранит адресную книгу в %AppData%\RdpClientPro\addressbook.json.
-    /// Пароли внутри файла уже находятся в виде, защищённом DPAPI (см. SecretProtector) —
-    /// сам JSON-файл не содержит пароли в открытом виде.
+    /// Хранит адресную книгу в Data\addressbook.json рядом с exe — программа полностью
+    /// портативная, всю папку можно носить на флешке. Пароли внутри файла уже находятся
+    /// в виде, защищённом DPAPI (см. SecretProtector) — сам JSON-файл не содержит пароли
+    /// в открытом виде (но учтите: DPAPI с CurrentUser-областью привязан к учётной записи
+    /// Windows, так что сохранённые пароли расшифруются только тем же пользователем на
+    /// той же машине, даже если саму папку перенести).
     /// </summary>
     public class AddressBookStore
     {
@@ -17,9 +20,25 @@ namespace RdpClientPro.Services
 
         public AddressBookStore()
         {
-            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "RdpClientPro");
-            Directory.CreateDirectory(dir);
-            _path = Path.Combine(dir, "addressbook.json");
+            _path = AppPaths.AddressBookFile;
+            MigrateFromLegacyAppDataIfNeeded();
+        }
+
+        /// <summary>
+        /// Версии до портативного режима хранили адресную книгу в %AppData%\RdpClientPro —
+        /// если там есть данные, а в портативной папке ещё ничего нет, один раз переносим.
+        /// </summary>
+        private void MigrateFromLegacyAppDataIfNeeded()
+        {
+            if (File.Exists(_path)) return;
+            try
+            {
+                var legacyPath = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                    "RdpClientPro", "addressbook.json");
+                if (File.Exists(legacyPath)) File.Copy(legacyPath, _path);
+            }
+            catch { /* не критично — просто начнём с пустой адресной книги */ }
         }
 
         public AddressBookStore(string customPath)

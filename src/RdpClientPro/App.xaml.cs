@@ -45,11 +45,7 @@ namespace RdpClientPro
             var text = ex?.ToString() ?? "Неизвестная ошибка (объект исключения не передан).";
             try
             {
-                var logPath = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                    "RdpClientPro", "crash.log");
-                Directory.CreateDirectory(Path.GetDirectoryName(logPath));
-                File.AppendAllText(logPath, $"\n[{DateTime.Now:yyyy-MM-dd HH:mm:ss}]\n{text}\n");
+                File.AppendAllText(AppPaths.CrashLogFile, $"\n[{DateTime.Now:yyyy-MM-dd HH:mm:ss}]\n{text}\n");
             }
             catch { /* если даже лог записать не удалось — хотя бы покажем диалог */ }
 

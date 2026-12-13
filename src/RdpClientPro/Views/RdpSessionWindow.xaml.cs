@@ -71,9 +71,16 @@ namespace RdpClientPro.Views
         {
             _rdp = new AxMsRdpClient9NotSafeForScripting();
             ((System.ComponentModel.ISupportInitialize)_rdp).BeginInit();
-            RdpHost.Child = _rdp;
-            ((System.ComponentModel.ISupportInitialize)_rdp).EndInit();
 
+            // Подписываемся на события ДО того, как контрол получит родительское окно:
+            // RdpHost (WindowsFormsHost) к этому моменту уже имеет свой HWND (мы здесь
+            // вызваны из Loaded самого окна), поэтому присвоение RdpHost.Child = _rdp
+            // может СИНХРОННО создать нативный handle контрола и сразу поднять
+            // HandleCreated — если подписаться на событие позже (как было раньше),
+            // оно просто пролетает мимо, Connect() никогда не вызывается, и окно
+            // вечно висит на "подключение...". Поэтому: сначала обработчики, потом
+            // парентинг, а сам Connect() вызываем безусловно через Dispatcher сразу
+            // после EndInit(), не полагаясь на HandleCreated вообще.
             _rdp.OnConnecting += (s, e) => SetStatus("Устанавливаю соединение...");
             _rdp.OnConnected += (s, e) => SetStatus("Соединение установлено, аутентификация...");
             _rdp.OnLoginComplete += (s, e) =>
@@ -90,7 +97,10 @@ namespace RdpClientPro.Views
             _rdp.OnFatalError += (s, e) => SetStatus("Критическая ошибка RDP: код " + e.errorCode);
             _rdp.OnWarning += (s, e) => SetStatus("Предупреждение RDP: код " + e.warningCode);
 
-            _rdp.HandleCreated += (s, e) => Dispatcher.BeginInvoke(DispatcherPriority.Loaded, (Action)(() => Connect(server, port)));
+            RdpHost.Child = _rdp;
+            ((System.ComponentModel.ISupportInitialize)_rdp).EndInit();
+
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, (Action)(() => Connect(server, port)));
         }
 
         private void Connect(string server, int port)
