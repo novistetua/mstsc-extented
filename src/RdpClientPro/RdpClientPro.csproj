@@ -33,6 +33,17 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!--
+      Нужно явно, иначе XAML-ссылки вида Icon="Resources/app.ico" (pack-URI на
+      component-ресурс сборки) не находят файл в рантайме — WPF-проект не включает
+      произвольные файлы в сборку автоматически, только *.xaml получают это неявно.
+      Без этого приложение падало с необработанным исключением ещё до показа
+      MainWindow — окно вообще не появлялось, процесс тихо завершался.
+    -->
+    <Resource Include="Resources\app.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- System.Security.Cryptography.ProtectedData (DPAPI) lives in this classic assembly on net48 -->
     <Reference Include="System.Security" />
   </ItemGroup>

@@ -1,6 +1,8 @@
 using System;
+using System.IO;
 using System.Linq;
 using System.Windows;
+using System.Windows.Threading;
 using RdpClientPro.Models;
 using RdpClientPro.Services;
 using RdpClientPro.Views;
@@ -11,12 +13,54 @@ namespace RdpClientPro
     {
         protected override void OnStartup(StartupEventArgs e)
         {
+            // Регистрируем ДО base.OnStartup()/показа MainWindow: если что-то упадёт
+            // прямо при разборе XAML главного окна (как было с иконкой), это должно
+            // показаться пользователю, а не "тихо исчезнуть" без единого окна.
+            DispatcherUnhandledException += OnDispatcherUnhandledException;
+            AppDomain.CurrentDomain.UnhandledException += OnAppDomainUnhandledException;
+
             base.OnStartup(e);
 
             if (e.Args.Length > 0)
             {
                 HandleCommandLine(e.Args);
             }
+        }
+
+        private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
+        {
+            ReportFatalError(e.Exception);
+            e.Handled = true; // не даём процессу молча умереть — показали ошибку, живём дальше
+        }
+
+        private void OnAppDomainUnhandledException(object sender, UnhandledExceptionEventArgs e)
+        {
+            // Это уже фатально (процесс всё равно завершится после обработчика), но хотя бы
+            // пользователь увидит, что именно сломалось, и файл с деталями останется на диске.
+            ReportFatalError(e.ExceptionObject as Exception);
+        }
+
+        private static void ReportFatalError(Exception ex)
+        {
+            var text = ex?.ToString() ?? "Неизвестная ошибка (объект исключения не передан).";
+            try
+            {
+                var logPath = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                    "RdpClientPro", "crash.log");
+                Directory.CreateDirectory(Path.GetDirectoryName(logPath));
+                File.AppendAllText(logPath, $"\n[{DateTime.Now:yyyy-MM-dd HH:mm:ss}]\n{text}\n");
+            }
+            catch { /* если даже лог записать не удалось — хотя бы покажем диалог */ }
+
+            try
+            {
+                MessageBox.Show(
+                    "Произошла непредвиденная ошибка:\n\n" + text,
+                    "RDP Client Pro — ошибка",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            catch { /* совсем ничего не поделать, если даже MessageBox не показать */ }
         }
 
         /// <summary>
