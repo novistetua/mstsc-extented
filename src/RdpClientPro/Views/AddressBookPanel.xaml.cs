@@ -104,7 +104,10 @@ namespace RdpClientPro.Views
             if (entry.Endpoints.Count > 0)
                 lines.Add("Адрес: " + string.Join(", ", entry.Endpoints.Select(ep => HostAddress.Format(ep.Host, ep.Port))));
 
-            if (entry.Proxy != null && entry.Proxy.IsEnabled)
+            var savedProxy = ProxyRepository.Find(entry.ProxyId);
+            if (savedProxy != null)
+                lines.Add("Прокси: " + savedProxy.DisplayName);
+            else if (entry.Proxy != null && entry.Proxy.IsEnabled)
                 lines.Add("Прокси: " + entry.Proxy.Type + " " + entry.Proxy.Host + ":" + entry.Proxy.Port);
 
             return string.Join("\n", lines);

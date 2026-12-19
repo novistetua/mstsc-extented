@@ -24,6 +24,8 @@ namespace RdpClientPro.Services
 
         public static string SettingsFile => Path.Combine(DataDirectory, "settings.json");
 
+        public static string ProxiesFile => Path.Combine(DataDirectory, "proxies.json");
+
         public static string CrashLogFile => Path.Combine(DataDirectory, "crash.log");
     }
 }

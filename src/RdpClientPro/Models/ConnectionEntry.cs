@@ -33,6 +33,12 @@ namespace RdpClientPro.Models
         /// <summary>Пароль, защищённый DPAPI (Base64, CurrentUser). Может быть пуст — тогда спросит при подключении.</summary>
         public string ProtectedPassword { get; set; } = string.Empty;
 
+        /// <summary>
+        /// Id выбранного общего прокси (см. ProxyRepository). Пусто — напрямую. Если такого прокси
+        /// уже нет в списке, используется собственная копия параметров в Proxy.
+        /// </summary>
+        public string ProxyId { get; set; } = string.Empty;
+
         public ProxySettings Proxy { get; set; } = new ProxySettings();
 
         public AdvancedRdpSettings Advanced { get; set; } = new AdvancedRdpSettings();

@@ -34,12 +34,18 @@ namespace RdpClientPro
         private readonly List<string> _history = new List<string>();
         private ICollectionView _addressView;
         private bool _suppressFilter;
+        private bool _syncingProxy;
 
         public MainWindow()
         {
             InitializeComponent();
             VersionText.Text = GetVersionText();
             LoadAddressSuggestions();
+
+            // Выпадающий список прокси рядом с «Подключиться» и вкладка «Прокси» держатся в синхроне.
+            QuickOptionsControl.SelectedProxyChanged += (_, __) => SyncQuickProxyComboFromControl();
+            ProxyRepository.Changed += (_, __) => RebuildQuickProxyCombo();
+            RebuildQuickProxyCombo();
             SeedQuickOptionsFromDefaultRdp();
             RestoreWindowState();
         }
@@ -189,17 +195,58 @@ namespace RdpClientPro
             SaveSettings();
         }
 
+        // ───────────────────────── Выбор прокси ─────────────────────────
+
+        private void RebuildQuickProxyCombo()
+        {
+            var current = QuickOptionsControl.SelectedProxyId;
+            _syncingProxy = true;
+            try
+            {
+                QuickProxyCombo.ItemsSource = ProxyRepository.BuildChoices();
+                QuickProxyCombo.SelectedValue = current;
+                if (QuickProxyCombo.SelectedIndex < 0) QuickProxyCombo.SelectedIndex = 0;
+            }
+            finally
+            {
+                _syncingProxy = false;
+            }
+        }
+
+        private void SyncQuickProxyComboFromControl()
+        {
+            var id = QuickOptionsControl.SelectedProxyId;
+            if (QuickProxyCombo.SelectedValue != null && (QuickProxyCombo.SelectedValue as string ?? string.Empty) == id) return;
+
+            _syncingProxy = true;
+            try
+            {
+                QuickProxyCombo.SelectedValue = id;
+                if (QuickProxyCombo.SelectedIndex < 0) QuickProxyCombo.SelectedIndex = 0;
+            }
+            finally
+            {
+                _syncingProxy = false;
+            }
+        }
+
+        private void QuickProxyCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (_syncingProxy) return;
+            QuickOptionsControl.SelectedProxyId = QuickProxyCombo.SelectedValue as string ?? string.Empty;
+        }
+
         // ───────────────────────── Настройки окна ─────────────────────────
 
         /// <summary>
-        /// Панель параметров для "быстрого подключения" по умолчанию берёт значения из
-        /// Documents\Default.rdp (тот же файл, которым пользуется штатный mstsc.exe) —
-        /// так новое подключение без сохранения в адресную книгу ведёт себя привычно.
+        /// Панель параметров для "быстрого подключения": параметры — собственные умолчания программы
+        /// (окно 1366x768, 16 бит, минимальное быстродействие, звук выключен и т.д., см.
+        /// AdvancedRdpSettings), а логин/домен подставляются из Documents\Default.rdp штатного mstsc.exe.
+        /// Всё, что пользователь поменяет перед подключением, относится только к этому подключению.
         /// </summary>
         private void SeedQuickOptionsFromDefaultRdp()
         {
             var template = new ConnectionEntry { Name = "Быстрое подключение" };
-            template.Advanced = DefaultRdpService.LoadDefaultsOrNull() ?? template.Advanced;
 
             var (username, domain) = DefaultRdpService.LoadLastCredentialsOrEmpty();
             template.Username = username;

@@ -23,9 +23,10 @@ namespace RdpClientPro.Services
         {
             var result = new ResolvedConnection { Endpoint = endpoint };
 
-            if (entry.Proxy != null && entry.Proxy.IsEnabled)
+            var proxy = ProxyRepository.Resolve(entry);
+            if (proxy != null && proxy.IsEnabled)
             {
-                var tunnel = new ProxyTunnel(entry.Proxy, endpoint.Host, endpoint.Port);
+                var tunnel = new ProxyTunnel(proxy, endpoint.Host, endpoint.Port);
                 tunnel.Start();
                 result.Tunnel = tunnel;
                 result.Server = "127.0.0.1";

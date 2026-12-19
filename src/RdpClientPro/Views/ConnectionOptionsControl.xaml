@@ -52,36 +52,73 @@
 
         <!-- ===================== Прокси ===================== -->
         <TabItem Header="Прокси">
-            <StackPanel Margin="12">
-                <TextBlock Text="Тип прокси"/>
-                <ComboBox x:Name="ProxyTypeCombo" Margin="0,2,0,10">
-                    <ComboBoxItem Content="Не использовать" Tag="None"/>
-                    <ComboBoxItem Content="SOCKS5" Tag="Socks5"/>
-                    <ComboBoxItem Content="HTTP CONNECT" Tag="Http"/>
-                </ComboBox>
+            <DockPanel Margin="12">
+                <StackPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                    <TextBlock Text="Прокси для этого подключения"/>
+                    <ComboBox x:Name="ProxyChoiceCombo" Margin="0,2,0,0"
+                              DisplayMemberPath="Display" SelectedValuePath="Id"/>
+                </StackPanel>
 
-                <Grid x:Name="ProxyFieldsGrid">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="100"/>
-                    </Grid.ColumnDefinitions>
-                    <StackPanel Grid.Column="0" Margin="0,0,8,0">
-                        <TextBlock Text="Адрес прокси"/>
-                        <TextBox x:Name="ProxyHostBox" Margin="0,2,0,10"/>
-                    </StackPanel>
-                    <StackPanel Grid.Column="1">
-                        <TextBlock Text="Порт"/>
-                        <TextBox x:Name="ProxyPortBox" Margin="0,2,0,10"/>
-                    </StackPanel>
-                </Grid>
+                <TextBlock DockPanel.Dock="Bottom" Margin="0,8,0,0" Foreground="#777" FontSize="11" TextWrapping="Wrap"
+                           Text="Прокси работает только во встроенном режиме подключения (не для запуска через внешний mstsc.exe). Это набор отдельных прокси, не цепочка: подключение идёт напрямую либо через один выбранный."/>
 
-                <CheckBox x:Name="ProxyAuthCheck" Content="Требуется авторизация" Margin="0,0,0,10"/>
-                <TextBlock Text="Логин"/>
-                <TextBox x:Name="ProxyUsernameBox" Margin="0,2,0,10"/>
-                <TextBlock Text="Пароль"/>
-                <PasswordBox x:Name="ProxyPasswordBox" Margin="0,2,0,4"/>
-                <TextBlock Text="Прокси работает только во встроенном режиме подключения (не для запуска через внешний mstsc.exe)." Foreground="#777" FontSize="11" TextWrapping="Wrap" Margin="0,8,0,0"/>
-            </StackPanel>
+                <GroupBox Header="Сохранённые прокси (общие для всех подключений)">
+                    <Grid Margin="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="170"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <DockPanel Grid.Column="0" Margin="0,0,10,0">
+                            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,6,0,0">
+                                <Button Content="Добавить" Click="AddProxy_Click" Padding="8,3" Margin="0,0,6,0"/>
+                                <Button Content="Удалить" Click="RemoveProxy_Click" Padding="8,3"/>
+                            </StackPanel>
+                            <ListBox x:Name="ProxyListBox" DisplayMemberPath="Name" MinHeight="150"
+                                     SelectionChanged="ProxyListBox_SelectionChanged"/>
+                        </DockPanel>
+
+                        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+                            <StackPanel x:Name="ProxyEditorPanel" IsEnabled="False">
+                                <TextBlock Text="Название"/>
+                                <TextBox x:Name="ProxyNameBox" Margin="0,2,0,8"/>
+
+                                <TextBlock Text="Тип прокси"/>
+                                <ComboBox x:Name="ProxyTypeCombo" Margin="0,2,0,8">
+                                    <ComboBoxItem Content="SOCKS5" Tag="Socks5"/>
+                                    <ComboBoxItem Content="HTTP CONNECT" Tag="Http"/>
+                                </ComboBox>
+
+                                <Grid x:Name="ProxyFieldsGrid">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="90"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Margin="0,0,8,0">
+                                        <TextBlock Text="Адрес прокси"/>
+                                        <TextBox x:Name="ProxyHostBox" Margin="0,2,0,8"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock Text="Порт"/>
+                                        <TextBox x:Name="ProxyPortBox" Margin="0,2,0,8"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <CheckBox x:Name="ProxyAuthCheck" Content="Требуется авторизация" Margin="0,0,0,8"/>
+                                <TextBlock Text="Логин"/>
+                                <TextBox x:Name="ProxyUsernameBox" Margin="0,2,0,8"/>
+                                <TextBlock Text="Пароль"/>
+                                <PasswordBox x:Name="ProxyPasswordBox" Margin="0,2,0,8"/>
+
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Content="Сохранить прокси" Click="SaveProxy_Click" Padding="10,4"/>
+                                    <TextBlock x:Name="ProxyEditorStatus" VerticalAlignment="Center" Margin="10,0,0,0" Foreground="#666"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Grid>
+                </GroupBox>
+            </DockPanel>
         </TabItem>
 
         <!-- ===================== Экран ===================== -->

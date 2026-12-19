@@ -27,7 +27,46 @@ namespace RdpClientPro.Views
             TitleText.Text = $"{entry.Name} — подключение...";
             Title = entry.Name;
 
-            Loaded += async (_, __) => await ConnectFlowAsync();
+            Loaded += async (_, __) =>
+            {
+                ApplyInitialScreenMode();
+                await ConnectFlowAsync();
+            };
+        }
+
+        /// <summary>
+        /// Режим «Окно» (по умолчанию) — окно подгоняется под заданное разрешение рабочего стола
+        /// (1366x768 по умолчанию), «Полный экран» — окно сразу разворачивается на весь экран.
+        /// </summary>
+        private void ApplyInitialScreenMode()
+        {
+            var a = _entry.Advanced ?? new AdvancedRdpSettings();
+            if (a.ScreenMode == ScreenModeOption.FullScreen)
+            {
+                SetFullScreen(true);
+                return;
+            }
+
+            try
+            {
+                UpdateLayout();
+                var source = PresentationSource.FromVisual(this);
+                var scaleX = source?.CompositionTarget?.TransformFromDevice.M11 ?? 1.0;
+                var scaleY = source?.CompositionTarget?.TransformFromDevice.M22 ?? 1.0;
+
+                var extraW = a.DesktopWidth * scaleX - RdpHost.ActualWidth;
+                var extraH = a.DesktopHeight * scaleY - RdpHost.ActualHeight;
+
+                var area = SystemParameters.WorkArea;
+                Width = Math.Max(MinWidth, Math.Min(Width + extraW, area.Width));
+                Height = Math.Max(MinHeight, Math.Min(Height + extraH, area.Height));
+                Left = area.Left + (area.Width - Width) / 2;
+                Top = area.Top + (area.Height - Height) / 2;
+            }
+            catch
+            {
+                // Подгонка размера — косметика: при любой ошибке остаётся размер окна по умолчанию.
+            }
         }
 
         private async System.Threading.Tasks.Task ConnectFlowAsync()
@@ -212,7 +251,12 @@ namespace RdpClientPro.Views
 
         private void FullScreenButton_Click(object sender, RoutedEventArgs e)
         {
-            _isFullScreen = !_isFullScreen;
+            SetFullScreen(!_isFullScreen);
+        }
+
+        private void SetFullScreen(bool fullScreen)
+        {
+            _isFullScreen = fullScreen;
             if (_isFullScreen)
             {
                 WindowStyle = WindowStyle.None;

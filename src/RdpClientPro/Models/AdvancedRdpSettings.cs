@@ -18,14 +18,14 @@ namespace RdpClientPro.Models
     public class AdvancedRdpSettings
     {
         // --- Экран ---
-        public ScreenModeOption ScreenMode { get; set; } = ScreenModeOption.FullScreen;
+        public ScreenModeOption ScreenMode { get; set; } = ScreenModeOption.Window;
         public bool UseMultiMonitor { get; set; }
         public string SelectedMonitors { get; set; } = string.Empty; // "0,1,2" как в .rdp (selectedmonitors)
         public bool SmartSizing { get; set; } = true;
         public bool DynamicResolution { get; set; } = true;
-        public int DesktopWidth { get; set; } = 1920;
-        public int DesktopHeight { get; set; } = 1080;
-        public int ColorDepth { get; set; } = 32; // session bpp
+        public int DesktopWidth { get; set; } = 1366;
+        public int DesktopHeight { get; set; } = 768;
+        public int ColorDepth { get; set; } = 16; // session bpp
         public int DesktopScaleFactor { get; set; } = 100;
 
         // --- Локальные ресурсы / перенаправление ---
@@ -33,14 +33,15 @@ namespace RdpClientPro.Models
         public bool RedirectPrinters { get; set; }
         public bool RedirectSmartCards { get; set; }
         public bool RedirectPorts { get; set; }
-        public bool RedirectDrives { get; set; }
-        public string DrivesToRedirect { get; set; } = string.Empty; // drivestoredirect, "C:;D:" или "*"
+        public bool RedirectDrives { get; set; } = true;
+        // drivestoredirect: "C:;D:", "*" или "DynamicDrives" ("диски, которые будут подключены позже")
+        public string DrivesToRedirect { get; set; } = "DynamicDrives";
         public bool RedirectPnpDevices { get; set; }
         public string DevicesToRedirect { get; set; } = string.Empty; // devicestoredirect
         public bool RedirectWebAuthn { get; set; } = true; // redirectwebauthn
         public bool RedirectPOSDevices { get; set; }
 
-        public AudioMode AudioPlaybackMode { get; set; } = AudioMode.PlayLocally;
+        public AudioMode AudioPlaybackMode { get; set; } = AudioMode.DoNotPlay;
         public AudioCaptureMode AudioCapture { get; set; } = AudioCaptureMode.DoNotRecord;
         public bool RedirectLocationService { get; set; }
 
@@ -53,17 +54,17 @@ namespace RdpClientPro.Models
         public string ShellWorkingDirectory { get; set; } = string.Empty;
 
         // --- Производительность / Experience ---
-        public int ConnectionType { get; set; } = 7; // networkautodetect/connection type, 7 = авто
-        public bool NetworkAutoDetect { get; set; } = true;
-        public bool BandwidthAutoDetect { get; set; } = true;
+        public int ConnectionType { get; set; } = 1; // connection type: 1 = модем 56 кбит/с (минимум), 7 = авто
+        public bool NetworkAutoDetect { get; set; }
+        public bool BandwidthAutoDetect { get; set; }
         public bool EnableCompression { get; set; } = true;
         public bool BitmapCaching { get; set; } = true;
         public bool DesktopBackground { get; set; }
-        public bool FontSmoothing { get; set; } = true;
+        public bool FontSmoothing { get; set; }
         public bool DesktopComposition { get; set; }
         public bool WindowContentsWhileDragging { get; set; }
         public bool Animations { get; set; }
-        public bool Themes { get; set; } = true;
+        public bool Themes { get; set; }
         public bool AutoReconnectionEnabled { get; set; } = true;
         public int AutoReconnectMaxAttempts { get; set; } = 20;
 
@@ -83,7 +84,7 @@ namespace RdpClientPro.Models
         public string LoadBalanceInfo { get; set; } = string.Empty;
 
         // --- Безопасность ---
-        public int AuthenticationLevel { get; set; } = 2; // authentication level, 2 = предупреждать
+        public int AuthenticationLevel { get; set; } // authentication level: 0 = подключаться без предупреждения, 2 = предупреждать
         public bool EnableCredSspSupport { get; set; } = true;
         public bool EnableRdsAadAuth { get; set; }
 

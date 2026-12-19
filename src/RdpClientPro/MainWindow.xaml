@@ -24,20 +24,27 @@
 
             <!-- Верхняя панель: кнопка адресной книги + быстрое подключение, как в mstsc -->
             <Border Grid.Row="0" Background="White" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="10">
-                <StackPanel Orientation="Horizontal">
+                <WrapPanel Orientation="Horizontal">
                     <ToggleButton x:Name="ToggleAddressBookButton" Content="&#128214; Адресная книга"
                                   Click="ToggleAddressBookButton_Click" Padding="8,4" Margin="0,0,10,0"/>
                     <TextBlock Text="Компьютер:" VerticalAlignment="Center" Margin="0,0,6,0"/>
                     <!-- IsTextSearchEnabled=False: отключаем встроенное автодополнение, иначе оно
                          конфликтует с фильтрацией списка по введённому тексту. -->
-                    <ComboBox x:Name="AddressComboBox" Width="300" IsEditable="True" VerticalAlignment="Center"
+                    <ComboBox x:Name="AddressComboBox" Width="280" IsEditable="True" VerticalAlignment="Center"
                               IsTextSearchEnabled="False" StaysOpenOnEdit="True"
                               KeyDown="AddressComboBox_KeyDown"
                               DropDownOpened="AddressComboBox_DropDownOpened"
                               DropDownClosed="AddressComboBox_DropDownClosed"/>
                     <Button Content="Подключиться" Style="{StaticResource PrimaryButtonStyle}" Margin="10,0,0,0"
                             Click="ConnectButton_Click"/>
-                </StackPanel>
+
+                    <!-- Быстрый выбор: подключиться напрямую или через один из сохранённых прокси.
+                         Синхронизирован с выбором на вкладке «Прокси». -->
+                    <TextBlock Text="Прокси:" VerticalAlignment="Center" Margin="14,0,6,0"/>
+                    <ComboBox x:Name="QuickProxyCombo" Width="200" VerticalAlignment="Center"
+                              DisplayMemberPath="Display" SelectedValuePath="Id"
+                              SelectionChanged="QuickProxyCombo_SelectionChanged"/>
+                </WrapPanel>
             </Border>
 
             <!-- Параметры подключения — всегда видны, без отдельного переключателя -->
