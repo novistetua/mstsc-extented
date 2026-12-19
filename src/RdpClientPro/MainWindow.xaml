@@ -7,9 +7,15 @@
         Icon="Resources/app.ico"
         Closing="Window_Closing">
     <Grid>
-        <!-- Основное содержимое занимает ВСЁ окно целиком; адресная книга -->
-        <!-- открывается поверх него отдельным слоем (см. ниже), а не сжимает его. -->
-        <Grid x:Name="MainContentGrid">
+        <Grid.ColumnDefinitions>
+            <!-- Колонка адресной книги: при закрытой книге схлопывается в 0 -->
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- Основное содержимое. Адресная книга выезжает слева: окно при этом расширяется
+             влево на ширину панели (см. SetAddressBookOpen), так что содержимое не перекрывается. -->
+        <Grid x:Name="MainContentGrid" Grid.Column="1">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
@@ -56,20 +62,14 @@
             </Border>
         </Grid>
 
-        <!-- Затемнение фона, пока открыта адресная книга — клик по нему закрывает панель -->
-        <Border x:Name="Scrim" Background="#4D000000" Visibility="Collapsed" MouseDown="Scrim_MouseDown"/>
-
-        <!-- Сама адресная книга: оверлей слева, НЕ часть сетки основного контента,
-             поэтому при открытии она не сжимает и не обрезает остальное окно. -->
-        <Border x:Name="AddressBookHost" Width="300" HorizontalAlignment="Left" Visibility="Collapsed"
+        <!-- Адресная книга: отдельная колонка слева -->
+        <Border x:Name="AddressBookHost" Grid.Column="0" Width="300" Visibility="Collapsed"
                 Background="{StaticResource PanelBackgroundBrush}"
                 BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,1,0">
-            <Border.Effect>
-                <DropShadowEffect BlurRadius="16" ShadowDepth="2" Opacity="0.35" Color="Black"/>
-            </Border.Effect>
             <views:AddressBookPanel x:Name="AddressBookPanel"
                                      ConnectRequested="AddressBookPanel_ConnectRequested"
-                                     FillRequested="AddressBookPanel_FillRequested"/>
+                                     FillRequested="AddressBookPanel_FillRequested"
+                                     EntrySelected="AddressBookPanel_EntrySelected"/>
         </Border>
     </Grid>
 </Window>

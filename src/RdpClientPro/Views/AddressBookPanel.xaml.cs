@@ -28,6 +28,12 @@ namespace RdpClientPro.Views
         /// </summary>
         public event EventHandler<ConnectRequestedEventArgs> FillRequested;
 
+        /// <summary>
+        /// Запись выбрана в списке (мышью или стрелками). Главное окно показывает её данные
+        /// как предпросмотр — без подключения и без закрытия панели.
+        /// </summary>
+        public event EventHandler<ConnectRequestedEventArgs> EntrySelected;
+
         public AddressBookPanel()
         {
             InitializeComponent();
@@ -64,6 +70,44 @@ namespace RdpClientPro.Views
                 }
                 ConnectionsTree.Items.Add(groupNode);
             }
+        }
+
+        private void ConnectionsTree_SelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
+        {
+            var entry = (e.NewValue as TreeViewItem)?.Tag as ConnectionEntry;
+            if (entry == null)
+            {
+                SelectionInfoText.Text = "Выберите запись, чтобы увидеть сохранённые данные.";
+                return;
+            }
+
+            SelectionInfoText.Text = BuildInfoText(entry);
+            EntrySelected?.Invoke(this, new ConnectRequestedEventArgs { Entry = entry });
+        }
+
+        /// <summary>Краткая сводка записи. Пароль никогда не показывается — только факт, что он сохранён.</summary>
+        private static string BuildInfoText(ConnectionEntry entry)
+        {
+            var user = string.IsNullOrWhiteSpace(entry.Username)
+                ? "—"
+                : (string.IsNullOrWhiteSpace(entry.Domain) ? entry.Username : entry.Domain + "\\" + entry.Username);
+            var password = string.IsNullOrEmpty(entry.ProtectedPassword)
+                ? "не сохранён"
+                : "\uD83D\uDD12 сохранён (скрыт)";
+
+            var lines = new System.Collections.Generic.List<string>
+            {
+                "Логин: " + user,
+                "Пароль: " + password,
+            };
+
+            if (entry.Endpoints.Count > 0)
+                lines.Add("Адрес: " + string.Join(", ", entry.Endpoints.Select(ep => HostAddress.Format(ep.Host, ep.Port))));
+
+            if (entry.Proxy != null && entry.Proxy.IsEnabled)
+                lines.Add("Прокси: " + entry.Proxy.Type + " " + entry.Proxy.Host + ":" + entry.Proxy.Port);
+
+            return string.Join("\n", lines);
         }
 
         private ConnectionEntry GetSelectedEntry() =>

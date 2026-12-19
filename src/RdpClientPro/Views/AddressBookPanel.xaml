@@ -12,8 +12,15 @@
             <Button Content="Импорт из mstsc" Click="ImportButton_Click" Padding="8,4"/>
         </StackPanel>
 
+        <!-- Сводка по выбранной записи: логин виден, пароль — только пометка "сохранён" -->
+        <Border DockPanel.Dock="Bottom" BorderBrush="#DDD" BorderThickness="0,1,0,0" Padding="8,6" MinHeight="84">
+            <TextBlock x:Name="SelectionInfoText" TextWrapping="Wrap" Foreground="#444"
+                       Text="Выберите запись, чтобы увидеть сохранённые данные."/>
+        </Border>
+
         <TreeView x:Name="ConnectionsTree" BorderThickness="0" Background="Transparent"
                   MouseDoubleClick="ConnectionsTree_MouseDoubleClick"
+                  SelectedItemChanged="ConnectionsTree_SelectedItemChanged"
                   PreviewMouseRightButtonDown="ConnectionsTree_PreviewMouseRightButtonDown">
             <TreeView.ItemContainerStyle>
                 <Style TargetType="TreeViewItem">

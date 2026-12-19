@@ -17,10 +17,16 @@ namespace RdpClientPro
     public partial class MainWindow : Window
     {
         private const int MaxAddressHistory = 50;
+        private const double AddressBookWidth = 300;
 
         private readonly AddressBookStore _store = new AddressBookStore();
         private readonly AppSettingsStore _settingsStore = new AppSettingsStore();
         private bool _addressBookOpen;
+
+        // Насколько окно было сдвинуто влево / расширено при открытии книги — чтобы при закрытии
+        // вернуть ровно прежние размеры и положение.
+        private double _bookShiftLeft;
+        private double _bookGrowWidth;
 
         // Элементы выпадающего списка адреса: сначала история введённых адресов (с портами),
         // затем алиасы/имена из адресной книги. Фильтруется через ICollectionView.
@@ -217,16 +223,22 @@ namespace RdpClientPro
             if (!string.IsNullOrWhiteSpace(s.LastAddressText)) AddressComboBox.Text = s.LastAddressText;
         }
 
-        private AppSettings BuildSettings() => new AppSettings
+        private AppSettings BuildSettings()
         {
-            WindowWidth = WindowState == WindowState.Normal ? Width : RestoreBounds.Width,
-            WindowHeight = WindowState == WindowState.Normal ? Height : RestoreBounds.Height,
-            WindowLeft = WindowState == WindowState.Normal ? Left : RestoreBounds.Left,
-            WindowTop = WindowState == WindowState.Normal ? Top : RestoreBounds.Top,
-            WindowMaximized = WindowState == WindowState.Maximized,
-            LastAddressText = AddressComboBox.Text ?? string.Empty,
-            AddressHistory = _history.ToList(),
-        };
+            // Пока открыта адресная книга, окно шире/левее на ширину панели — в настройки
+            // сохраняем размеры БЕЗ неё, иначе при каждом запуске окно "росло" бы.
+            var normal = WindowState == WindowState.Normal;
+            return new AppSettings
+            {
+                WindowWidth = normal ? Width - _bookGrowWidth : RestoreBounds.Width,
+                WindowHeight = normal ? Height : RestoreBounds.Height,
+                WindowLeft = normal ? Left + _bookShiftLeft : RestoreBounds.Left,
+                WindowTop = normal ? Top : RestoreBounds.Top,
+                WindowMaximized = WindowState == WindowState.Maximized,
+                LastAddressText = AddressComboBox.Text ?? string.Empty,
+                AddressHistory = _history.ToList(),
+            };
+        }
 
         private void SaveSettings() => _settingsStore.Save(BuildSettings());
 
@@ -239,21 +251,61 @@ namespace RdpClientPro
             SetAddressBookOpen(!_addressBookOpen);
         }
 
-        private void Scrim_MouseDown(object sender, MouseButtonEventArgs e)
-        {
-            SetAddressBookOpen(false);
-        }
-
         private void SetAddressBookOpen(bool open)
         {
+            if (_addressBookOpen == open)
+            {
+                ToggleAddressBookButton.IsChecked = open;
+                return;
+            }
+
             _addressBookOpen = open;
-            var visibility = open ? Visibility.Visible : Visibility.Collapsed;
-            AddressBookHost.Visibility = visibility;
-            Scrim.Visibility = visibility;
             ToggleAddressBookButton.IsChecked = open;
+
+            if (open)
+            {
+                ExpandWindowLeft();
+                AddressBookHost.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                AddressBookHost.Visibility = Visibility.Collapsed;
+                CollapseWindowBack();
+            }
 
             if (open) AddressBookPanel.Reload();
             else WithPreservedAddressText(RebuildAddressItems); // в книге могли добавить/переименовать записи
+        }
+
+        /// <summary>
+        /// Расширяет окно ВЛЕВО на ширину панели, чтобы книга не перекрывала содержимое.
+        /// Если слева не хватает места на экране, остаток добавляется справа.
+        /// В развёрнутом окне размеры не трогаем — панель просто занимает свою колонку.
+        /// </summary>
+        private void ExpandWindowLeft()
+        {
+            _bookShiftLeft = 0;
+            _bookGrowWidth = 0;
+            if (WindowState != WindowState.Normal) return;
+
+            var room = Left - SystemParameters.VirtualScreenLeft;
+            var shift = Math.Max(0, Math.Min(AddressBookWidth, room));
+            Left -= shift;
+            Width += AddressBookWidth;
+
+            _bookShiftLeft = shift;
+            _bookGrowWidth = AddressBookWidth;
+        }
+
+        private void CollapseWindowBack()
+        {
+            if (_bookGrowWidth > 0 && WindowState == WindowState.Normal)
+            {
+                Width = Math.Max(MinWidth, Width - _bookGrowWidth);
+                Left += _bookShiftLeft;
+            }
+            _bookShiftLeft = 0;
+            _bookGrowWidth = 0;
         }
 
         /// <summary>
@@ -264,11 +316,22 @@ namespace RdpClientPro
         private void AddressBookPanel_FillRequested(object sender, ConnectRequestedEventArgs e)
         {
             if (e.Entry == null) return;
-            FillFromEntry(e.Entry);
+            FillFromEntry(e.Entry, focusAddress: true);
             SetAddressBookOpen(false);
         }
 
-        private void FillFromEntry(ConnectionEntry entry)
+        /// <summary>
+        /// Выбор записи в книге (мышью или стрелками) сразу показывает её данные в главном окне:
+        /// адрес, логин, домен и остальные параметры; пароль подставляется скрытым.
+        /// Фокус остаётся в списке, чтобы можно было листать записи стрелками.
+        /// </summary>
+        private void AddressBookPanel_EntrySelected(object sender, ConnectRequestedEventArgs e)
+        {
+            if (e.Entry == null) return;
+            FillFromEntry(e.Entry, focusAddress: false);
+        }
+
+        private void FillFromEntry(ConnectionEntry entry, bool focusAddress)
         {
             var endpoint = entry.GetDefaultEndpoint();
             string addressText;
@@ -285,7 +348,7 @@ namespace RdpClientPro
             QuickOptionsControl.LoadEntry(entry, password, proxyPassword);
             AddressComboBox.Text = addressText;
             StatusText.Text = $"Данные «{entry.Name}» подставлены. Проверьте параметры и нажмите «Подключиться».";
-            AddressComboBox.Focus();
+            if (focusAddress) AddressComboBox.Focus();
         }
 
         // ───────────────────────── Подключение ─────────────────────────
