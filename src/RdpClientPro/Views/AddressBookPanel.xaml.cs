@@ -21,6 +21,13 @@ namespace RdpClientPro.Views
 
         public event EventHandler<ConnectRequestedEventArgs> ConnectRequested;
 
+        /// <summary>
+        /// Запрос "подставить запись в главное окно" (двойной клик / пункт контекстного меню):
+        /// адрес и все параметры переносятся в адресную строку и панель параметров, но
+        /// подключение не запускается — пользователь жмёт «Подключиться» сам.
+        /// </summary>
+        public event EventHandler<ConnectRequestedEventArgs> FillRequested;
+
         public AddressBookPanel()
         {
             InitializeComponent();
@@ -62,13 +69,30 @@ namespace RdpClientPro.Views
         private ConnectionEntry GetSelectedEntry() =>
             (ConnectionsTree.SelectedItem as TreeViewItem)?.Tag as ConnectionEntry;
 
+        /// <summary>Правый клик сначала выделяет запись под курсором — иначе меню работало бы с прежним выделением.</summary>
+        private void ConnectionsTree_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            var source = e.OriginalSource as DependencyObject;
+            while (source != null && !(source is TreeViewItem))
+                source = System.Windows.Media.VisualTreeHelper.GetParent(source);
+
+            if (source is TreeViewItem item) item.IsSelected = true;
+        }
+
         private void SearchBox_TextChanged(object sender, TextChangedEventArgs e) => Render(SearchBox.Text);
 
         private void ConnectionsTree_MouseDoubleClick(object sender, MouseButtonEventArgs e)
         {
             var entry = GetSelectedEntry();
             if (entry != null)
-                ConnectRequested?.Invoke(this, new ConnectRequestedEventArgs { Entry = entry, OpenInNewWindow = true });
+                FillRequested?.Invoke(this, new ConnectRequestedEventArgs { Entry = entry });
+        }
+
+        private void ContextFill_Click(object sender, RoutedEventArgs e)
+        {
+            var entry = GetSelectedEntry();
+            if (entry != null)
+                FillRequested?.Invoke(this, new ConnectRequestedEventArgs { Entry = entry });
         }
 
         private void AddButton_Click(object sender, RoutedEventArgs e)

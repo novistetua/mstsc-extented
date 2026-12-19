@@ -22,8 +22,13 @@
                     <ToggleButton x:Name="ToggleAddressBookButton" Content="&#128214; Адресная книга"
                                   Click="ToggleAddressBookButton_Click" Padding="8,4" Margin="0,0,10,0"/>
                     <TextBlock Text="Компьютер:" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                    <ComboBox x:Name="AddressComboBox" Width="260" IsEditable="True" VerticalAlignment="Center"
-                              KeyDown="AddressComboBox_KeyDown"/>
+                    <!-- IsTextSearchEnabled=False: отключаем встроенное автодополнение, иначе оно
+                         конфликтует с фильтрацией списка по введённому тексту. -->
+                    <ComboBox x:Name="AddressComboBox" Width="300" IsEditable="True" VerticalAlignment="Center"
+                              IsTextSearchEnabled="False" StaysOpenOnEdit="True"
+                              KeyDown="AddressComboBox_KeyDown"
+                              DropDownOpened="AddressComboBox_DropDownOpened"
+                              DropDownClosed="AddressComboBox_DropDownClosed"/>
                     <Button Content="Подключиться" Style="{StaticResource PrimaryButtonStyle}" Margin="10,0,0,0"
                             Click="ConnectButton_Click"/>
                 </StackPanel>
@@ -37,7 +42,17 @@
             </Border>
 
             <Border Grid.Row="2" Background="{StaticResource PanelBackgroundBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Padding="8">
-                <TextBlock x:Name="StatusText" Text="Готово." Foreground="#666"/>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="StatusText" Grid.Column="0" Text="Готово." Foreground="#666"
+                               TextTrimming="CharacterEllipsis"/>
+                    <!-- Текущая версия программы — в правом нижнем углу окна -->
+                    <TextBlock x:Name="VersionText" Grid.Column="1" Foreground="#888"
+                               HorizontalAlignment="Right" Margin="12,0,0,0"/>
+                </Grid>
             </Border>
         </Grid>
 
@@ -53,7 +68,8 @@
                 <DropShadowEffect BlurRadius="16" ShadowDepth="2" Opacity="0.35" Color="Black"/>
             </Border.Effect>
             <views:AddressBookPanel x:Name="AddressBookPanel"
-                                     ConnectRequested="AddressBookPanel_ConnectRequested"/>
+                                     ConnectRequested="AddressBookPanel_ConnectRequested"
+                                     FillRequested="AddressBookPanel_FillRequested"/>
         </Border>
     </Grid>
 </Window>

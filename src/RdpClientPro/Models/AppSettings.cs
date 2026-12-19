@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace RdpClientPro.Models
 {
     /// <summary>
@@ -13,5 +15,11 @@ namespace RdpClientPro.Models
         public bool WindowMaximized { get; set; }
 
         public string LastAddressText { get; set; } = string.Empty;
+
+        /// <summary>
+        /// История введённых вручную адресов ("хост" или "хост:порт", порт 3389 не пишется),
+        /// самые свежие — первыми. Адреса с разными портами хранятся как разные записи.
+        /// </summary>
+        public List<string> AddressHistory { get; set; } = new List<string>();
     }
 }

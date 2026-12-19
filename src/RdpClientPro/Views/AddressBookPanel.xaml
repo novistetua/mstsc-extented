@@ -13,7 +13,8 @@
         </StackPanel>
 
         <TreeView x:Name="ConnectionsTree" BorderThickness="0" Background="Transparent"
-                  MouseDoubleClick="ConnectionsTree_MouseDoubleClick">
+                  MouseDoubleClick="ConnectionsTree_MouseDoubleClick"
+                  PreviewMouseRightButtonDown="ConnectionsTree_PreviewMouseRightButtonDown">
             <TreeView.ItemContainerStyle>
                 <Style TargetType="TreeViewItem">
                     <Setter Property="IsExpanded" Value="True"/>
@@ -21,6 +22,8 @@
             </TreeView.ItemContainerStyle>
             <TreeView.ContextMenu>
                 <ContextMenu x:Name="ItemContextMenu">
+                    <MenuItem Header="Подставить в главное окно" FontWeight="SemiBold" Click="ContextFill_Click"/>
+                    <Separator/>
                     <MenuItem Header="Подключиться" Click="ContextConnect_Click"/>
                     <MenuItem Header="Открыть в новом окне" Click="ContextConnectNewWindow_Click"/>
                     <Separator/>
